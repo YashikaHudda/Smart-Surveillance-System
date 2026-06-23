@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CV Dashboard</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: Arial, sans-serif;
+        background: #101826;
+        color: #f3f4f6;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: 2fr 1fr;
+        gap: 20px;
+        padding: 20px;
+      }
+      .panel {
+        background: #182235;
+        border-radius: 12px;
+        padding: 16px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+      }
+      h1, h2 {
+        margin-top: 0;
+      }
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 12px;
+      }
+      .toolbar a {
+        color: #dbeafe;
+        text-decoration: none;
+        background: #2563eb;
+        padding: 8px 12px;
+        border-radius: 999px;
+      }
+      .toolbar a.active {
+        background: #0f766e;
+      }
+      .filter-row {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 12px;
+      }
+      .filter-row input {
+        flex: 1;
+        padding: 10px 12px;
+        border-radius: 8px;
+        border: 1px solid #334155;
+        background: #0b1120;
+        color: #f3f4f6;
+      }
+      .filter-row button {
+        padding: 10px 14px;
+        border: none;
+        border-radius: 8px;
+        background: #2563eb;
+        color: #ffffff;
+        cursor: pointer;
+      }
+      img {
+        width: 100%;
+        border-radius: 10px;
+        background: #0b1120;
+      }
+      .thumb {
+        width: 96px;
+        height: 72px;
+        object-fit: cover;
+        border-radius: 8px;
+        border: 1px solid #334155;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th, td {
+        text-align: left;
+        padding: 10px 8px;
+        border-bottom: 1px solid #334155;
+        vertical-align: top;
+      }
+      th {
+        color: #93c5fd;
+      }
+      .muted {
+        color: #94a3b8;
+        font-size: 0.95rem;
+      }
+      .error {
+        color: #fca5a5;
+        margin-bottom: 12px;
+      }
+      @media (max-width: 960px) {
+        .layout {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="layout">
+      <section class="panel">
+        <h1>Real-time CV Dashboard</h1>
+        <div class="toolbar">
+          {% for available_mode in modes %}
+          <a
+            href="/?mode={{ available_mode }}"
+            class="{% if available_mode == mode %}active{% endif %}"
+          >
+            {{ available_mode }}
+          </a>
+          {% endfor %}
+        </div>
+        <p class="muted">Live camera feed with bounding boxes for the selected mode.</p>
+        <img
+          src="/video_feed?mode={{ mode }}"
+          alt="Live video feed for {{ mode }} mode"
+        >
+      </section>
+
+      <aside class="panel">
+        <h2>Recent Detections</h2>
+        <p id="logs-error" class="error" hidden></p>
+        <div class="filter-row">
+          <input
+            id="label-filter"
+            type="text"
+            placeholder="Filter by label, e.g. person"
+            value="{{ label_filter }}"
+          >
+          <button id="apply-filter" type="button">Apply</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Label</th>
+              <th>Snapshot</th>
+              <th>Details</th>
+            </tr>
+          </thead>
+          <tbody id="logs-body">
+            <tr>
+              <td colspan="4" class="muted">Loading recent detection logs...</td>
+            </tr>
+          </tbody>
+        </table>
+      </aside>
+    </div>
+
+    <script>
+      async function refreshLogs() {
+        const errorNode = document.getElementById("logs-error");
+        const bodyNode = document.getElementById("logs-body");
+        const filterValue = document.getElementById("label-filter").value.trim();
+        try {
+          const params = new URLSearchParams({ limit: "12" });
+          if (filterValue) {
+            params.set("label", filterValue);
+          }
+          const response = await fetch(`/api/logs?${params.toString()}`, { cache: "no-store" });
+          const payload = await response.json();
+
+          if (!response.ok) {
+            throw new Error(payload.error || "Unable to load logs.");
+          }
+
+          errorNode.hidden = true;
+          const events = payload.events || [];
+          if (events.length === 0) {
+            bodyNode.innerHTML = '<tr><td colspan="4" class="muted">No detection events yet.</td></tr>';
+            return;
+          }
+
+          bodyNode.innerHTML = events.map((event) => {
+            const label = event.label || event.identity || event.mode || "Unknown";
+            const snapshot = event.thumbnail_url
+              ? `<a href="${event.thumbnail_url}" target="_blank"><img class="thumb" src="${event.thumbnail_url}" alt="${label} snapshot"></a>`
+              : '<span class="muted">No snapshot</span>';
+            return `
+              <tr>
+                <td>${event.event_time || ""}</td>
+                <td>${label}</td>
+                <td>${snapshot}</td>
+                <td>${event.message || ""}</td>
+              </tr>
+            `;
+          }).join("");
+        } catch (error) {
+          errorNode.textContent = error.message;
+          errorNode.hidden = false;
+          bodyNode.innerHTML = '<tr><td colspan="4" class="muted">Unable to load detection logs.</td></tr>';
+        }
+      }
+
+      document.getElementById("apply-filter").addEventListener("click", refreshLogs);
+      document.getElementById("label-filter").addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          refreshLogs();
+        }
+      });
+      refreshLogs();
+      setInterval(refreshLogs, 3000);
+    </script>
+  </body>
+</html>

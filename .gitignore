@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.Python
+build/
+dist/
+*.egg-info/
+pip-wheel-metadata/
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# IDEs / editors
+.vscode/
+.idea/
+
+# Environment variables
+.env
+
+# Logs and runtime files
+logs/
+*.log
+
+# Generated output
+snapshots/
+
+# Mac
+.DS_Store
+
+# Model files
+*.pt
